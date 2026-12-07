@@ -1,28 +1,32 @@
-version: '3'
+name: mlflow
 
 services:
     mlflow-ui:
+      image: mlflow_mlflow-ui
       build:
           context: .
-      command: ["mlflow", "server", "--host", "0.0.0.0", "--default-artifact-root", "s3://my-mlflow-bucket/", "--backend-store-uri", "mysql+pymysql://mlflow:mlflow@mysql/mlflow"]
+      command: ["mlflow", "server", "--host", "0.0.0.0", "--allowed-hosts", "mlflow-ui:5000,localhost:5000,127.0.0.1:5000", "--default-artifact-root", "s3://my-mlflow-bucket/", "--backend-store-uri", "mysql+pymysql://mlflow:mlflow@mysql/mlflow"]
       environment:
         - MLFLOW_S3_ENDPOINT_URL=http://minio:9000/
         - AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE
         - AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
       ports:
         - 5000:5000
-      depends_on: ["mysql"]
+      depends_on:
+        mysql:
+            condition: service_healthy
     minio:
         hostname: minio
         image: minio/minio
         ports:
             - 9000:9000
         environment:
-            - MINIO_ACCESS_KEY=AKIAIOSFODNN7EXAMPLE
-            - MINIO_SECRET_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
+            - MINIO_ROOT_USER=AKIAIOSFODNN7EXAMPLE
+            - MINIO_ROOT_PASSWORD=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
         command: server /data
     mysql:
-      image: mysql:8.0.19
+      image: mysql:8.0
+      command: --log-bin-trust-function-creators=1
       environment:
           - MYSQL_USER=mlflow
           - MYSQL_PASSWORD=mlflow
@@ -30,3 +34,8 @@ services:
           - MYSQL_DATABASE=mlflow
       ports:
           - 3306:3306
+      healthcheck:
+          test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pmlflow"]
+          interval: 5s
+          timeout: 5s
+          retries: 20
