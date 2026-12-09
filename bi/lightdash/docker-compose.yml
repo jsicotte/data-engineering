@@ -94,7 +94,7 @@ services:
       - "8085:8080"
     environment:
       LIGHTDASH_SECRET: "supersecret"
-      SITE_URL: "http://localhost:8085"
+      SITE_URL: "${SITE_URL:-http://localhost:8085}"
       PORT: 8080
       TRUST_PROXY: "true"
       SECURE_COOKIES: "false"

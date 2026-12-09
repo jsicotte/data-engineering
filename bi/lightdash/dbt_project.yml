@@ -22,6 +22,9 @@ models:
     marts:
       +materialized: table
       +schema: marts
+      # Only dims/facts tagged here are meant to be browsable Lightdash
+      # explores; Project Settings > Table Configurations filters on this tag.
+      +tags: ["lightdash_exposed"]
 
 seeds:
   lightdash_project:
