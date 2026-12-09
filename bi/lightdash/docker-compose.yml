@@ -1,0 +1,146 @@
+services:
+  # ---------------------------------------------------------------------
+  # Source system: the OLTP database written by the SQLAlchemy app.
+  # Published on 5434 because 5432 and 5433 are already in use on the host.
+  # ---------------------------------------------------------------------
+  postgres-oltp:
+    image: postgres:16
+    container_name: postgres-oltp
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: oltp_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - oltp-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d oltp_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------------
+  # Lightdash's own metadata store. Internal only, never published.
+  # ---------------------------------------------------------------------
+  postgres-lightdash:
+    image: postgres:16
+    container_name: postgres-lightdash
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: lightdash_db
+    volumes:
+      - lightdash-metadata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d lightdash_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ---------------------------------------------------------------------
+  # S3-compatible object storage. Lightdash refuses to boot without it.
+  # 9000/9001 are taken on this host, so the API/console use 9010/9011.
+  # ---------------------------------------------------------------------
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: lightdash-rustfs
+    command: server --address 0.0.0.0:9000 /data
+    environment:
+      RUSTFS_ACCESS_KEY: minioadmin
+      RUSTFS_SECRET_KEY: minioadmin
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_VOLUMES: /data
+    ports:
+      - "9010:9000"
+      - "9011:9001"
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Creates the bucket once, then exits.
+  rustfs-init:
+    image: amazon/aws-cli:latest
+    container_name: lightdash-rustfs-init
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+      AWS_DEFAULT_REGION: us-east-1
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    command: >
+      "
+      set -e &&
+      aws --endpoint-url http://rustfs:9000 s3 mb s3://lightdash || true &&
+      aws --endpoint-url http://rustfs:9000 s3 ls s3://lightdash &&
+      echo 'bucket ready'
+      "
+    restart: "no"
+
+  # ---------------------------------------------------------------------
+  # Lightdash. Listens on 8080 inside the container, published on 8085.
+  # ---------------------------------------------------------------------
+  lightdash:
+    image: lightdash/lightdash:latest
+    container_name: lightdash
+    platform: linux/amd64
+    ports:
+      - "8085:8080"
+    environment:
+      LIGHTDASH_SECRET: "supersecret"
+      SITE_URL: "http://localhost:8085"
+      PORT: 8080
+      TRUST_PROXY: "true"
+      SECURE_COOKIES: "false"
+
+      # Metadata database
+      PGHOST: postgres-lightdash
+      PGPORT: 5432
+      PGUSER: user
+      PGPASSWORD: password
+      PGDATABASE: lightdash_db
+
+      # Object storage (RustFS)
+      S3_ENDPOINT: "http://rustfs:9000"
+      S3_PUBLIC_ENDPOINT: "http://localhost:9010"
+      S3_BUCKET: lightdash
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_FORCE_PATH_STYLE: "true"
+
+      # Local dbt project mounted below
+      DBT_PROJECT_DIR: /usr/app/dbt
+      DBT_PROFILES_DIR: /usr/app/dbt
+      # Reach the OLTP database over the compose network, not the host
+      DBT_PG_HOST: postgres-oltp
+      DBT_PG_PORT: 5432
+    volumes:
+      - ./models:/usr/app/dbt/models
+      - ./seeds:/usr/app/dbt/seeds
+      - ./macros:/usr/app/dbt/macros
+      - ./snapshots:/usr/app/dbt/snapshots
+      - ./tests:/usr/app/dbt/tests
+      - ./dbt_project.yml:/usr/app/dbt/dbt_project.yml
+      - ./profiles.yml:/usr/app/dbt/profiles.yml
+      - ./target:/usr/app/dbt/target
+      - ./logs:/usr/app/dbt/logs
+    depends_on:
+      postgres-oltp:
+        condition: service_healthy
+      postgres-lightdash:
+        condition: service_healthy
+      rustfs-init:
+        condition: service_completed_successfully
+
+volumes:
+  oltp-data:
+  lightdash-metadata:
+  minio-data:
+  rustfs-data:

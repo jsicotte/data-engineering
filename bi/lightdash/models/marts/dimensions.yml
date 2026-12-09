@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: dim_users
+    description: "Customer dimension."
+    columns:
+      - name: user_key
+        description: "Surrogate/natural key for the customer."
+        data_tests: [unique, not_null]
+        config:
+          meta:
+            dimension:
+              type: number
+              hidden: true
+      - name: user_name
+        description: "Customer full name."
+      - name: user_email
+        description: "Customer email address."
+      - name: country_name
+        description: "Country the customer registered from."
+      - name: country_region
+        description: "Region the country rolls up to (from the country_regions seed)."
+      - name: signup_date
+        description: "Date the customer signed up."
+        config:
+          meta:
+            dimension:
+              type: date
+              time_intervals: ['DAY', 'MONTH', 'YEAR']
+
+  - name: dim_products
+    description: "Product dimension."
+    columns:
+      - name: product_key
+        description: "Surrogate/natural key for the product."
+        data_tests: [unique, not_null]
+        config:
+          meta:
+            dimension:
+              type: number
+              hidden: true
+      - name: product_sku
+        description: "Stock keeping unit."
+      - name: product_name
+        description: "Product display name."
+      - name: category_name
+        description: "Product category."
+      - name: category_group
+        description: "Higher level grouping (from the product_categories seed)."
+      - name: list_price
+        description: "Catalogue price."
+        config:
+          meta:
+            dimension:
+              type: number
+              format: usd
+              round: 2
+
+  - name: dim_date
+    description: "Date dimension covering the transaction window."
+    columns:
+      - name: date_key
+        description: "Date primary key."
+        data_tests: [unique, not_null]
+        config:
+          meta:
+            dimension:
+              type: date
+      - name: year_number
+        description: "Calendar year."
+      - name: quarter_number
+        description: "Calendar quarter."
+      - name: month_number
+        description: "Calendar month number."
+      - name: year_month
+        description: "Year and month as YYYY-MM."
+      - name: month_name
+        description: "Month name."
+      - name: day_of_week
+        description: "ISO day of week, Monday = 1."
+      - name: is_weekend
+        description: "True for Saturday and Sunday."
+        config:
+          meta:
+            dimension:
+              type: boolean

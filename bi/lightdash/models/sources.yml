@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: oltp
+    description: "Operational tables written by the SQLAlchemy application."
+    schema: public
+    tables:
+      - name: users
+      - name: products
+      - name: purchases
