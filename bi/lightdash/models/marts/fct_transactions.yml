@@ -1,0 +1,133 @@
+version: 2
+
+models:
+  - name: fct_transactions
+    description: "Transactions. One row per purchase line, joined to customer, product and date."
+    config:
+      meta:
+        primary_key: purchase_id
+        joins:
+          - join: dim_users
+            sql_on: ${fct_transactions.user_key} = ${dim_users.user_key}
+          - join: dim_products
+            sql_on: ${fct_transactions.product_key} = ${dim_products.product_key}
+          - join: dim_date
+            sql_on: ${fct_transactions.date_key} = ${dim_date.date_key}
+    columns:
+      - name: purchase_id
+        description: "Unique identifier of the purchase line."
+        data_tests: [unique, not_null]
+        config:
+          meta:
+            dimension:
+              type: number
+              hidden: true
+            metrics:
+              total_orders:
+                label: "Total orders"
+                type: count_distinct
+                description: "Distinct purchase lines."
+
+      - name: user_key
+        description: "Foreign key to dim_users."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_users')
+              field: user_key
+        config:
+          meta:
+            dimension:
+              hidden: true
+            metrics:
+              unique_customers:
+                label: "Unique customers"
+                type: count_distinct
+                description: "Distinct customers who transacted."
+
+      - name: product_key
+        description: "Foreign key to dim_products."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_products')
+              field: product_key
+        config:
+          meta:
+            dimension:
+              hidden: true
+
+      - name: date_key
+        description: "Foreign key to dim_date."
+        config:
+          meta:
+            dimension:
+              hidden: true
+
+      - name: purchase_date
+        description: "Timestamp the purchase was made."
+        config:
+          meta:
+            dimension:
+              type: timestamp
+              label: "Purchase date"
+              time_intervals: ['DAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR']
+
+      - name: quantity
+        description: "Units purchased on this line."
+        config:
+          meta:
+            metrics:
+              total_units:
+                label: "Total units"
+                type: sum
+
+      - name: unit_price
+        description: "Price per unit at time of purchase."
+        config:
+          meta:
+            dimension:
+              type: number
+              format: usd
+              round: 2
+
+      - name: discount_amount
+        description: "Discount applied to this line."
+        config:
+          meta:
+            metrics:
+              total_discount:
+                label: "Total discount"
+                type: sum
+                format: usd
+                round: 2
+
+      - name: gross_amount
+        description: "quantity * unit_price, before discount."
+        config:
+          meta:
+            metrics:
+              gross_revenue:
+                label: "Gross revenue"
+                type: sum
+                format: usd
+                round: 2
+
+      - name: net_amount
+        description: "Revenue after discount. The headline revenue measure."
+        config:
+          meta:
+            metrics:
+              total_revenue:
+                label: "Total revenue"
+                type: sum
+                format: usd
+                round: 2
+                description: "Net revenue after discounts."
+              average_order_value:
+                label: "Average order value"
+                type: number
+                sql: "sum(${fct_transactions.net_amount}) / nullif(count(distinct ${fct_transactions.purchase_id}), 0)"
+                format: usd
+                round: 2
+                description: "Net revenue divided by distinct orders."

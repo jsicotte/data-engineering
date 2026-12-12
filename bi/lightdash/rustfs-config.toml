@@ -1,0 +1,10 @@
+[server]
+address = "0.0.0.0:9000"
+region = "us-east-1"
+
+[storage]
+type = "filesystem"
+path = "/data"
+
+[auth]
+type = "access_key"

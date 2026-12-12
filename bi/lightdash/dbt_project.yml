@@ -1,0 +1,31 @@
+name: 'lightdash_project'
+version: '1.0.0'
+config-version: 2
+
+profile: 'lightdash_project'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+test-paths: ["tests"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  lightdash_project:
+    staging:
+      +materialized: view
+      +schema: staging
+    marts:
+      +materialized: table
+      +schema: marts
+      # Only dims/facts tagged here are meant to be browsable Lightdash
+      # explores; Project Settings > Table Configurations filters on this tag.
+      +tags: ["lightdash_exposed"]
+
+seeds:
+  lightdash_project:
+    +schema: seeds

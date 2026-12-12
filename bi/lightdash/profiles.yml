@@ -1,0 +1,15 @@
+lightdash_project:
+  target: dev
+  outputs:
+    dev:
+      type: postgres
+      # Defaults target the host. The Lightdash container overrides these
+      # to reach the OLTP database over the compose network.
+      host: "{{ env_var('DBT_PG_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_PG_PORT', '5434') | int }}"
+      user: "{{ env_var('DBT_PG_USER', 'user') }}"
+      password: "{{ env_var('DBT_PG_PASSWORD', 'password') }}"
+      dbname: "{{ env_var('DBT_PG_DATABASE', 'oltp_db') }}"
+      schema: "{{ env_var('DBT_PG_SCHEMA', 'analytics') }}"
+      sslmode: disable
+      threads: 4
