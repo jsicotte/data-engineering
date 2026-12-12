@@ -22,17 +22,17 @@ RustFS is not optional: current Lightdash versions refuse to start unless
 ## Quick start
 
 ```bash
-make all          # up + seed + build + test
+./cli.py all      # up + seed + build + test
 open http://localhost:8085
 ```
 
 Or step by step:
 
 ```bash
-make up           # Postgres + MinIO + Lightdash
-make seed         # generate seed CSVs, populate OLTP via SQLAlchemy
-make build        # dbt seed && dbt run
-make test         # dbt test
+./cli.py up       # Postgres + RustFS + Lightdash
+./cli.py seed     # generate seed CSVs, populate OLTP via SQLAlchemy
+./cli.py build    # dbt seed && dbt run
+./cli.py test     # dbt test
 ```
 
 In the Lightdash UI, create an account, then add a project using
@@ -80,4 +80,4 @@ top-level `meta:` form is deprecated and would not work with dbt 1.12.
 - `profiles.yml` reads `DBT_PG_*` environment variables so the same file works
   from the host (`localhost:5434`) and from inside the Lightdash container
   (`postgres-oltp:5432`).
-- `make reset` deletes the Postgres and RustFS volumes.
+- `./cli.py reset` deletes the Postgres and RustFS volumes.
