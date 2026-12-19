@@ -1,24 +1,31 @@
 services:
   # ---------------------------------------------------------------------
-  # Source system: the OLTP database written by the SQLAlchemy app.
-  # Published on 5434 because 5432 and 5433 are already in use on the host.
+  # Source system: the OLTP database written by src/oltp/seed.py.
+  #
+  # ClickHouse replaces the former postgres-oltp: dbt v2 (the engine the
+  # official VS Code extension runs) has no postgres adapter, while dbt
+  # supports ClickHouse natively — and Lightdash speaks to it directly.
+  # HTTP is published on 8124 because 8123 is already taken on this host by
+  # the langfuse stack's ClickHouse. The native TCP port stays unpublished:
+  # dbt (v1 and v2), the seeder and Lightdash all talk HTTP.
   # ---------------------------------------------------------------------
-  postgres-oltp:
-    image: postgres:16
-    container_name: postgres-oltp
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.8
+    container_name: clickhouse-oltp
     environment:
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: oltp_db
+      CLICKHOUSE_DB: oltp
+      CLICKHOUSE_USER: dbt
+      CLICKHOUSE_PASSWORD: dbt
     ports:
-      - "5434:5432"
+      - "8124:8123"
     volumes:
-      - oltp-data:/var/lib/postgresql/data
+      - clickhouse-data:/var/lib/clickhouse
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U user -d oltp_db"]
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 10s
 
   # ---------------------------------------------------------------------
   # Lightdash's own metadata store. Internal only, never published.
@@ -77,7 +84,10 @@ services:
     command: >
       "
       set -e &&
-      aws --endpoint-url http://rustfs:9000 s3 mb s3://lightdash || true &&
+      (aws --endpoint-url http://rustfs:9000 s3 mb s3://lightdash ||
+       (sleep 5 && aws --endpoint-url http://rustfs:9000 s3 mb s3://lightdash) ||
+       (sleep 5 && aws --endpoint-url http://rustfs:9000 s3 mb s3://lightdash) ||
+       true) &&
       aws --endpoint-url http://rustfs:9000 s3 ls s3://lightdash &&
       echo 'bucket ready'
       "
@@ -118,9 +128,19 @@ services:
       # Local dbt project mounted below
       DBT_PROJECT_DIR: /usr/app/dbt
       DBT_PROFILES_DIR: /usr/app/dbt
-      # Reach the OLTP database over the compose network, not the host
-      DBT_PG_HOST: postgres-oltp
-      DBT_PG_PORT: 5432
+      # Reach the OLTP ClickHouse over the compose network, not the host.
+      # These feed profiles.yml's env_var() lookups when Lightdash shells out
+      # to dbt to compile the project. Lightdash only forwards machine env vars
+      # to that subprocess if they are on the allowlist below, so without it the
+      # lookups would fall back to the localhost defaults and fail inside the
+      # container. (Alternative: set the same DBT_CH_* variables in the
+      # Lightdash project's own environment settings instead.)
+      DBT_CH_HOST: clickhouse
+      DBT_CH_PORT: "8123"
+      DBT_CH_USER: dbt
+      DBT_CH_PASSWORD: dbt
+      DBT_CH_SCHEMA: analytics
+      ALLOW_DBT_COMMANDS_ACCESS_TO_ENV_VARS: DBT_CH_HOST,DBT_CH_PORT,DBT_CH_USER,DBT_CH_PASSWORD,DBT_CH_SCHEMA
     volumes:
       - ./models:/usr/app/dbt/models
       - ./seeds:/usr/app/dbt/seeds
@@ -132,7 +152,7 @@ services:
       - ./target:/usr/app/dbt/target
       - ./logs:/usr/app/dbt/logs
     depends_on:
-      postgres-oltp:
+      clickhouse:
         condition: service_healthy
       postgres-lightdash:
         condition: service_healthy
@@ -140,7 +160,14 @@ services:
         condition: service_completed_successfully
 
 volumes:
-  oltp-data:
+  clickhouse-data:
   lightdash-metadata:
   minio-data:
   rustfs-data:
+
+networks:
+  # Named so containers started outside this compose project (e.g. the VS
+  # Code dev container in .devcontainer/) can join the stack's network and
+  # reach services by name, like the Lightdash container does.
+  default:
+    name: lightdash-net

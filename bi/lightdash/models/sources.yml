@@ -2,8 +2,11 @@ version: 2
 
 sources:
   - name: oltp
-    description: "Operational tables written by the SQLAlchemy application."
-    schema: public
+    description: "Operational tables written by src/oltp/seed.py."
+    # ClickHouse has no schemas: `schema` names the database. This is also
+    # the portable form for dbt v2, which resolves sources as
+    # <source schema>.<table> and ignores `database:` on sources.
+    schema: oltp
     tables:
       - name: users
       - name: products

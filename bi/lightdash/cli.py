@@ -30,7 +30,7 @@ def run(*cmd: str) -> None:
 
 
 def up() -> None:
-    """start Postgres, RustFS and Lightdash"""
+    """start ClickHouse, RustFS and Lightdash"""
     run("docker", "compose", "up", "-d")
 
 
@@ -71,6 +71,26 @@ def test() -> None:
     run("uv", "run", "dbt", "test")
 
 
+def compile_() -> None:  # `compile` is a builtin, hence the trailing underscore
+    """lightdash compile (marts only)"""
+    # Lightdash shells out to whichever `dbt` is first on PATH. A Homebrew dbt
+    # Fusion would win and reject this project ("the 'postgres' adapter is not
+    # yet supported"), so put the venv's dbt-core in front of it.
+    venv_bin = Path(".venv/bin").resolve()
+    os.environ["PATH"] = f"{venv_bin}{os.pathsep}{os.environ['PATH']}"
+
+    # The Lightdash CLI ships as a bundled Node binary whose dependencies still
+    # require the deprecated `punycode` module (DEP0040) and url.parse
+    # (DEP0169). Nothing here can fix that upstream, and the binary ignores
+    # NODE_OPTIONS, so silence the noise with the variable it does honour.
+    os.environ["NODE_NO_WARNINGS"] = "1"
+
+    # The staging views are plumbing, not explores: they carry no column
+    # definitions, so Lightdash would fail them with "No dimensions available".
+    # Selecting the tag keeps them out of the compile entirely.
+    run("lightdash", "compile", "--select", "tag:lightdash_exposed")
+
+
 def all_() -> None:  # `all` is a Python keyword, hence the trailing underscore
     """up + seed + build + test"""
     up()
@@ -86,6 +106,7 @@ TASKS = {
     "seed": seed,
     "build": build,
     "test": test,
+    "compile": compile_,
     "all": all_,
     "ps": ps,
     "logs": logs,

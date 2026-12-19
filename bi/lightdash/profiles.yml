@@ -2,14 +2,18 @@ lightdash_project:
   target: dev
   outputs:
     dev:
-      type: postgres
-      # Defaults target the host. The Lightdash container overrides these
-      # to reach the OLTP database over the compose network.
-      host: "{{ env_var('DBT_PG_HOST', 'localhost') }}"
-      port: "{{ env_var('DBT_PG_PORT', '5434') | int }}"
-      user: "{{ env_var('DBT_PG_USER', 'user') }}"
-      password: "{{ env_var('DBT_PG_PASSWORD', 'password') }}"
-      dbname: "{{ env_var('DBT_PG_DATABASE', 'oltp_db') }}"
-      schema: "{{ env_var('DBT_PG_SCHEMA', 'analytics') }}"
-      sslmode: disable
+      type: clickhouse
+      # ClickHouse has no schemas: this is the database dbt builds its models
+      # in. Per-model `+schema` (staging/marts/seeds) is appended to it, so
+      # relations land in analytics_staging / analytics_marts / analytics_seeds.
+      schema: "{{ env_var('DBT_CH_SCHEMA', 'analytics') }}"
+      # Defaults target the host (HTTP published on 8124; 8123 is taken by the
+      # langfuse stack's ClickHouse). The dev container and the Lightdash
+      # container override these to reach clickhouse:8123 on the compose
+      # network.
+      host: "{{ env_var('DBT_CH_HOST', 'localhost') }}"
+      port: "{{ env_var('DBT_CH_PORT', '8124') | int }}"
+      user: "{{ env_var('DBT_CH_USER', 'dbt') }}"
+      password: "{{ env_var('DBT_CH_PASSWORD', 'dbt') }}"
+      secure: false
       threads: 4
