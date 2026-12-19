@@ -5,3 +5,5 @@ dbt_packages/
 .user.yml
 __pycache__/
 *.pyc
+dbt_internal_packages/
+.env

@@ -9,5 +9,5 @@ select
     (quantity * unit_price)                         as gross_amount,
     (quantity * unit_price) - discount_amount       as net_amount,
     purchase_date,
-    purchase_date::date                             as purchase_day
+    toDate(purchase_date)                           as purchase_day
 from {{ source('oltp', 'purchases') }}

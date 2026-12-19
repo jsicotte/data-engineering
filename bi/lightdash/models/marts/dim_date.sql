@@ -6,21 +6,33 @@ with bounds as (
     from {{ ref('stg_purchases') }}
 ),
 
+-- One row per day between the bounds. ClickHouse has no generate_series;
+-- arrayJoin(range(...)) expands each bounds row into the day offsets.
 spine as (
-    select generate_series(min_day, max_day, interval '1 day')::date as date_day
+    select
+        addDays(min_day, number) as date_day
     from bounds
+    array join range(dateDiff('day', min_day, max_day) + 1) as number
 )
 
 select
     date_day                                  as date_key,
     date_day,
-    extract(year from date_day)::int           as year_number,
-    extract(quarter from date_day)::int        as quarter_number,
-    extract(month from date_day)::int          as month_number,
-    to_char(date_day, 'YYYY-MM')               as year_month,
-    to_char(date_day, 'Month')                 as month_name,
-    extract(day from date_day)::int            as day_of_month,
-    extract(isodow from date_day)::int         as day_of_week,
-    to_char(date_day, 'Day')                   as day_name,
-    (extract(isodow from date_day)::int >= 6)  as is_weekend
+    toYear(date_day)                          as year_number,
+    toQuarter(date_day)                       as quarter_number,
+    toMonth(date_day)                         as month_number,
+    formatDateTime(date_day, '%Y-%m')         as year_month,
+    monthName(date_day)                       as month_name,
+    toDayOfMonth(date_day)                    as day_of_month,
+    toDayOfWeek(date_day)                     as day_of_week,
+    case toDayOfWeek(date_day)
+        when 1 then 'Monday'
+        when 2 then 'Tuesday'
+        when 3 then 'Wednesday'
+        when 4 then 'Thursday'
+        when 5 then 'Friday'
+        when 6 then 'Saturday'
+        else 'Sunday'
+    end                                       as day_name,
+    toDayOfWeek(date_day) >= 6                as is_weekend
 from spine

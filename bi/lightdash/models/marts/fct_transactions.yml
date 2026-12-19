@@ -33,8 +33,9 @@ models:
         data_tests:
           - not_null
           - relationships:
-              to: ref('dim_users')
-              field: user_key
+              arguments:
+                to: ref('dim_users')
+                field: user_key
         config:
           meta:
             dimension:
@@ -50,8 +51,9 @@ models:
         data_tests:
           - not_null
           - relationships:
-              to: ref('dim_products')
-              field: product_key
+              arguments:
+                to: ref('dim_products')
+                field: product_key
         config:
           meta:
             dimension:

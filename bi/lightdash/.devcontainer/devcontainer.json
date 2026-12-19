@@ -1,0 +1,76 @@
+// Dev container for the dbt project: keeps dbt tooling (including the
+// official dbt VS Code extension from dbt Labs) out of the host's VS Code
+// setup.
+{
+  "name": "lightdash-dbt",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+
+  // docker-compose.yml names the stack's default network `lightdash-net`.
+  // Joining it lets this container reach the clickhouse service (and the
+  // rest of the stack) by service name, the same way the Lightdash
+  // container does.
+  "runArgs": ["--network=lightdash-net"],
+
+  // The network disappears on `docker compose down`; make sure it exists
+  // before the container is created even if the stack was never started.
+  "initializeCommand": "docker network create lightdash-net 2>/dev/null || true",
+
+  // profiles.yml reads these via env_var(). From the host the warehouse is
+  // localhost:8124; from inside this container it is clickhouse:8123 on
+  // the shared network. DBT_PROFILES_DIR=. points dbt (and the dbt
+  // extension) at profiles.yml in the project root.
+  "containerEnv": {
+    "DBT_CH_HOST": "clickhouse",
+    "DBT_CH_PORT": "8123",
+    "DBT_CH_USER": "dbt",
+    "DBT_CH_PASSWORD": "dbt",
+    "DBT_CH_SCHEMA": "analytics",
+    "DBT_PROFILES_DIR": "."
+  },
+
+  // /venv (see Dockerfile) holds the Linux build of the project's
+  // dependencies, keeping the host's macOS .venv intact. First on PATH so a
+  // bare `dbt run` in the terminal uses dbt-core's ClickHouse adapter.
+  "remoteEnv": {
+    "PATH": "/venv/bin:${containerEnv:PATH}"
+  },
+
+  // Populate /venv: Python 3.15 + everything pinned in uv.lock, incl.
+  // dbt-core/dbt-clickhouse that terminal dbt commands run against.
+  "postCreateCommand": "uv sync",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        // Official dbt extension (dbt Labs): project opening, dbt command
+        // UI, and LSP features. It downloads and manages the dbt v2 engine
+        // on first activation. The v2 engine supports ClickHouse through
+        // the bundled (beta) adapter, so warehouse-facing actions work
+        // against this project; note that the SQL-comprehension features
+        // (static analysis, column awareness, Preview CTE) are forced off
+        // for ClickHouse until the dialect ships.
+        "dbtLabsInc.dbt",
+        // General Python support for the repo's own Python code (cli.py,
+        // src/oltp). Not required by the dbt extension.
+        "ms-python.python"
+      ],
+      "settings": {
+        // The container-side venv uv sync creates.
+        "python.defaultInterpreterPath": "/venv/bin/python",
+        // Env vars the dbt extension passes to dbt; mirrors containerEnv so
+        // profiles.yml's env_var() lookups resolve to the clickhouse
+        // service whether dbt runs from the extension or the terminal.
+        "dbt.environmentVariables": {
+          "DBT_CH_HOST": "clickhouse",
+          "DBT_CH_PORT": "8123",
+          "DBT_CH_USER": "dbt",
+          "DBT_CH_PASSWORD": "dbt",
+          "DBT_CH_SCHEMA": "analytics",
+          "DBT_PROFILES_DIR": "."
+        }
+      }
+    }
+  }
+}

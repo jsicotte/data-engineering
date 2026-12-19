@@ -5,7 +5,7 @@ select
     u.email         as user_email,
     u.country       as country_name,
     cr.region       as country_region,
-    u.signup_date::date as signup_date
+    toDate(u.signup_date) as signup_date
 from {{ source('oltp', 'users') }} u
 left join {{ ref('country_regions') }} cr
     on u.country = cr.country
