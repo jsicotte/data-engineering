@@ -7,5 +7,4 @@ select
     pc.category_group,
     p.list_price
 from {{ ref('stg_products') }} p
-left join {{ ref('product_categories') }} pc
-    on p.category_name = pc.category_name
+left join {{ ref('product_categories') }} pc on p.category_name = pc.category_name
