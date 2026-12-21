@@ -15,3 +15,11 @@ dependencies = [
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+notebook = [
+    "duckdb>=2.0.1",
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.7.0",
+    "pyarrow>=26.0.1",
+]
