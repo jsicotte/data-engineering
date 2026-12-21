@@ -47,10 +47,11 @@ runs:
 lightdash compile --select tag:lightdash_exposed
 ```
 
-A bare `lightdash compile` also picks up `models/staging/`, which has no column
-definitions, and fails those three models with "No dimensions available". The
-tag is not set as a default dbt selector on purpose: `dbt run` must still build
-the staging views that the marts select from.
+A bare `lightdash compile` also picks up `models/staging/` and
+`models/intermediate/`, which have no column definitions, and fails those six
+models with "No dimensions available". The tag is not set as a default dbt
+selector on purpose: `dbt run` must still build the staging and intermediate
+views that the marts select from.
 
 The task also prepends `.venv/bin` to `PATH`. Lightdash shells out to `dbt ls`,
 picking up whichever `dbt` comes first on `PATH`; if that is a Homebrew
@@ -117,6 +118,7 @@ src/oltp/seed.py          ClickHouse DDL + deterministic OLTP data (seed=42)
 src/oltp/gen_dbt_seeds.py Writes the lookup CSVs into seeds/
 seeds/                    Static lookups: country -> region, category -> group
 models/staging/           stg_users, stg_products, stg_purchases (views)
+models/intermediate/      int_users, int_products, int_purchases (views)
 models/marts/             dim_users, dim_products, dim_date, fct_transactions
 ```
 
