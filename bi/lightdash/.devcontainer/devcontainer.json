@@ -38,8 +38,11 @@
   },
 
   // Populate /venv: Python 3.15 + everything pinned in uv.lock, incl.
-  // dbt-core/dbt-clickhouse that terminal dbt commands run against.
-  "postCreateCommand": "uv sync",
+  // dbt-core/dbt-clickhouse that terminal dbt commands run against. The
+  // `notebook` dependency group adds the Jupyter + DuckDB/PyArrow stack that
+  // clickhouse_explorer.ipynb runs on (kept out of the project's runtime deps,
+  // and pinned in uv.lock so `uv sync` does not prune it).
+  "postCreateCommand": "uv sync --group notebook",
 
   "customizations": {
     "vscode": {
