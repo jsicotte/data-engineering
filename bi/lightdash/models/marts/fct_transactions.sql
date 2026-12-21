@@ -10,4 +10,4 @@ select
     p.discount_amount,
     p.gross_amount,
     p.net_amount
-from {{ ref('stg_purchases') }} p
+from {{ ref('int_purchases') }} p

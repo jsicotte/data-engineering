@@ -6,4 +6,4 @@ select
     category_name,
     category_group,
     list_price
-from {{ ref('stg_products') }}
+from {{ ref('int_products') }}
