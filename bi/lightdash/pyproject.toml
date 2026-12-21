@@ -16,6 +16,13 @@ dependencies = [
 [tool.uv]
 package = false
 
+[tool.sqlfmt]
+# ClickHouse function names and identifiers are case-sensitive, so sqlfmt
+# needs its clickhouse dialect; the default lowercases them (toDate ->
+# todate) and the models then fail to run.
+dialect = "clickhouse"
+exclude = ["target/**/*", "dbt_packages/**/*"]
+
 [dependency-groups]
 notebook = [
     "duckdb>=2.0.1",

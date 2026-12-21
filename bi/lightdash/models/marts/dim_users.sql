@@ -1,6 +1,6 @@
 -- Customer dimension.
 select
-    user_id         as user_key,
+    user_id as user_key,
     user_name,
     user_email,
     country_name,
